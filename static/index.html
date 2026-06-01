@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Link Monitor - Análise de Qualidade de Conexão</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Container do Relatório de Impressão (invisível na tela) -->
+    <div id="print-report-container" class="print-only">
+        <div class="print-header">
+            <h1>Relatório de Qualidade de Conexão de Internet</h1>
+            <p class="print-subtitle">Gerado automaticamente pelo Link Monitor</p>
+        </div>
+        
+        <div class="print-section">
+            <h2>1. Resumo Técnico (SLA - Últimas 24 Horas)</h2>
+            <table class="print-table">
+                <tr>
+                    <th>Disponibilidade (Uptime)</th>
+                    <td id="print-uptime">-</td>
+                    <th>Banda Contratada</th>
+                    <td id="print-contracted">-</td>
+                </tr>
+                <tr>
+                    <th>Download Médio</th>
+                    <td id="print-avg-down">-</td>
+                    <th>Upload Médio</th>
+                    <td id="print-avg-up">-</td>
+                </tr>
+                <tr>
+                    <th>Latência Média (Ping)</th>
+                    <td id="print-avg-ping">-</td>
+                    <th>Perda de Pacotes Média</th>
+                    <td id="print-packet-loss">-</td>
+                </tr>
+                <tr>
+                    <th>Quedas de Conexão</th>
+                    <td id="print-outages-count">-</td>
+                    <th>Tempo Total Offline</th>
+                    <td id="print-downtime">-</td>
+                </tr>
+                <tr>
+                    <th>Velocidade Mínima Registrada</th>
+                    <td id="print-min-down">-</td>
+                    <th>% de Testes Abaixo do Limite Legal (40%)</th>
+                    <td id="print-below-legal">-</td>
+                </tr>
+            </table>
+            <p class="print-note">Nota: De acordo com a regulamentação vigente (Anatel), a velocidade média não deve ser inferior a 80% do contratado, e a velocidade instantânea (mínima) não deve ser inferior a 40%.</p>
+        </div>
+
+        <div class="print-section">
+            <h2>2. Histórico de Quedas e Instabilidade</h2>
+            <table class="print-table" id="print-outages-table">
+                <thead>
+                    <tr>
+                        <th>Início da Queda</th>
+                        <th>Fim da Queda</th>
+                        <th>Duração (s)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Inserido dinamicamente -->
+                </tbody>
+            </table>
+        </div>
+
+        <div class="print-section">
+            <h2>3. Histórico de Testes de Velocidade</h2>
+            <table class="print-table" id="print-speed-table">
+                <thead>
+                    <tr>
+                        <th>Data/Hora (UTC)</th>
+                        <th>Download (Mbps)</th>
+                        <th>Upload (Mbps)</th>
+                        <th>Ping (ms)</th>
+                        <th>Perda de Pacotes (%)</th>
+                        <th>Servidor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Inserido dinamicamente -->
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="print-footer">
+            <p>Gerado em: <span id="print-date"></span></p>
+            <div class="print-signatures">
+                <div class="signature-box">
+                    <div class="sig-line"></div>
+                    <p>Assinatura do Consumidor</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interface Web Principal -->
+    <div class="app-container no-print">
+        <!-- Barra de Navegação Superior -->
+        <header class="main-header">
+            <div class="logo">
+                <span class="logo-icon">⚡</span>
+                <h1>Link<span>Monitor</span></h1>
+            </div>
+            
+            <div class="header-actions">
+                <div id="connection-status" class="status-indicator online">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Online</span>
+                </div>
+                <button id="btn-settings" class="btn btn-secondary">
+                    <span class="btn-icon">⚙️</span> Configurações
+                </button>
+            </div>
+        </header>
+
+        <!-- Grade Principal -->
+        <main class="dashboard-grid">
+            
+            <!-- Cards de KPI -->
+            <section class="kpi-row">
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-title">Disponibilidade</span>
+                        <span class="kpi-icon">🕒</span>
+                    </div>
+                    <div class="kpi-value" id="kpi-uptime">100%</div>
+                    <div class="kpi-sub">Últimas 24 horas</div>
+                </div>
+
+                <div class="kpi-card highlight">
+                    <div class="kpi-header">
+                        <span class="kpi-title">Média de Download</span>
+                        <span class="kpi-icon">📥</span>
+                    </div>
+                    <div class="kpi-value" id="kpi-download">0 Mbps</div>
+                    <div class="kpi-sub" id="kpi-download-sub">Contratado: 250 Mbps</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-title">Média de Upload</span>
+                        <span class="kpi-icon">📤</span>
+                    </div>
+                    <div class="kpi-value" id="kpi-upload">0 Mbps</div>
+                    <div class="kpi-sub">Garantia de banda ativa</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-title">Latência Média</span>
+                        <span class="kpi-icon">📡</span>
+                    </div>
+                    <div class="kpi-value" id="kpi-latency">0 ms</div>
+                    <div class="kpi-sub" id="kpi-packet-loss">Perda: 0%</div>
+                </div>
+            </section>
+
+            <!-- Seção de Ações Principais -->
+            <section class="action-bar-card">
+                <div class="action-info">
+                    <h3>Análise e Reclamação</h3>
+                    <p>Use os dados abaixo para fundamentar sua contestação técnica. Caso esteja abaixo dos limites legais, você pode exportar o relatório oficial.</p>
+                </div>
+                <div class="action-buttons">
+                    <button id="btn-test-now" class="btn btn-primary">
+                        <span class="btn-loader hidden"></span>
+                        <span class="btn-text">Testar Velocidade Agora</span>
+                    </button>
+                    <button id="btn-print" class="btn btn-accent">
+                        📄 Exportar Relatório SLA
+                    </button>
+                </div>
+            </section>
+
+            <!-- Gráficos -->
+            <section class="charts-row">
+                <div class="chart-card">
+                    <h3>Histórico de Velocidade</h3>
+                    <div class="chart-container">
+                        <canvas id="speedChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3>Latência e Estabilidade</h3>
+                    <div class="chart-container">
+                        <canvas id="latencyChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Logs e Históricos -->
+            <section class="logs-row">
+                <div class="log-card">
+                    <div class="card-header-flex">
+                        <h3>Histórico de Quedas (Outages)</h3>
+                        <span class="badge" id="outage-badge">0 quedas</span>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="outages-table">
+                            <thead>
+                                <tr>
+                                    <th>Início</th>
+                                    <th>Fim</th>
+                                    <th>Duração</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="3" class="empty-state">Nenhuma queda registrada nas últimas 24 horas.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="log-card">
+                    <div class="card-header-flex">
+                        <h3>Histórico de Testes</h3>
+                        <span class="badge" id="tests-badge">0 testes</span>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="speed-tests-table">
+                            <thead>
+                                <tr>
+                                    <th>Horário</th>
+                                    <th>Download</th>
+                                    <th>Upload</th>
+                                    <th>Ping</th>
+                                    <th>Perda</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="5" class="empty-state">Nenhum teste de velocidade executado ainda.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Modal de Configurações -->
+    <div id="settings-modal" class="modal-overlay hidden no-print">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Configurações do Monitor</h2>
+                <button id="btn-close-settings" class="btn-close">&times;</button>
+            </div>
+            <form id="settings-form">
+                <div class="form-group">
+                    <label for="input-contracted">Banda Contratada (Mbps):</label>
+                    <input type="number" id="input-contracted" required min="1" value="250">
+                    <small>Usada como linha de referência nos gráficos e análise de SLA.</small>
+                </div>
+                
+                <div class="form-group">
+                    <label for="input-speedtest-interval">Intervalo de Teste de Velocidade (Minutos):</label>
+                    <input type="number" id="input-speedtest-interval" required min="5" value="60">
+                    <small>Aviso: Testes muito frequentes consomem bastante banda.</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="input-ping-target">Alvo do Ping (IP ou Hostname):</label>
+                    <input type="text" id="input-ping-target" required value="1.1.1.1">
+                    <small>Servidor estável para detectar se a internet caiu (ex: 1.1.1.1, 8.8.8.8).</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="input-ping-interval">Intervalo de Ping (Segundos):</label>
+                    <input type="number" id="input-ping-interval" required min="2" value="10">
+                    <small>Frequência com que o monitor valida a conectividade básica.</small>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" id="btn-cancel-settings" class="btn btn-secondary">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Scripts do App -->
+    <script src="app.js"></script>
+</body>
+</html>

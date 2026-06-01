@@ -1,0 +1,14 @@
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+
+# Dados de runtime (gerados em execução)
+monitor.db
+
+# Binário do Speedtest (baixado pelo setup.sh)
+speedtest
+
+# Artefatos / pacotes
+*.zip
+*.tgz
